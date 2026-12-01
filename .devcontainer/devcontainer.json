@@ -1,0 +1,14 @@
+{
+  "name": "N+1 Dashboard (Node 22 + PostgreSQL 16)",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "forwardPorts": [3011],
+  "portsAttributes": {
+    "3011": { "label": "Team dashboard API" }
+  },
+  "customizations": {
+    "vscode": { "extensions": ["dbaeumer.vscode-eslint", "vitest.explorer"] }
+  }
+}

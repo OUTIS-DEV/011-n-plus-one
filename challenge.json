@@ -1,0 +1,60 @@
+{
+  "id": "011-n-plus-one",
+  "number": "011",
+  "title": "N+1 Dashboard",
+  "summary": "The team dashboard gets slower with every project a team adds, though every number on it is right.",
+  "difficulty": "Intermediate",
+  "type": "Investigate",
+  "estimatedMinutes": 40,
+  "stack": [
+    "NestJS",
+    "TypeScript",
+    "PostgreSQL"
+  ],
+  "skills": [
+    "SQL",
+    "n-plus-one",
+    "query-batching",
+    "performance"
+  ],
+  "status": "live",
+  "incident": "Trailhead's team dashboard lists every active project with its owner and task counts. The Pathfinders, with three projects, still find it instant. The Platform team, with 48, say it has become sluggish and gets a little slower every time they start a new project. The data is always correct, every query is indexed, and the database is not busy.",
+  "expectedBehavior": [
+    "A team dashboard needs the same small number of queries whether the team has 3 projects or 300.",
+    "Response time no longer grows with the number of projects a team has.",
+    "Every dashboard returns exactly the same data as before: project order, owners, task counts (zero for projects without tasks), archived projects left out, and the totals."
+  ],
+  "evidence": [
+    "[HTTP] GET /api/teams/pathfinders/dashboard → 200 · 7 queries · db 19 ms · total 22 ms",
+    "[HTTP] GET /api/teams/billing/dashboard → 200 · 21 queries · db 61 ms · total 63 ms",
+    "[HTTP] GET /api/teams/platform/dashboard → 200 · 97 queries · db 255 ms · total 264 ms",
+    "[SQL] #2 SELECT id, name, email FROM challenge_011.users WHERE id = $1 [5] · #3 SELECT status, COUNT(*) … WHERE project_id = $1 GROUP BY status [1] · #4 … [5] · #5 … [3]"
+  ],
+  "evidenceTitle": "team dashboard API · request log with LOG_SQL=1",
+  "mission": "Measure how the dashboard's query count and response time grow with team size, find the code that sends a query per project, then load the same data with a fixed number of queries without changing the API response.",
+  "hints": [
+    "Put the teams side by side: projects, queries, milliseconds. Write the number of queries as a formula of the number of projects.",
+    "Turn on LOG_SQL=1 and load one dashboard. Which statements repeat, and which value changes between the repeats? Follow them back to the loop in DashboardService.",
+    "Ask PostgreSQL for all owners and all task counts at once: one query per relation with WHERE ... = ANY($1), or one query with JOIN and GROUP BY. Keep projects that have no tasks, with zero counts."
+  ],
+  "prerequisites": "You need Node.js 20+, npm, and Docker with Compose or PostgreSQL 16.",
+  "setup": [
+    {
+      "title": "Install dependencies",
+      "commands": "npm ci\ncp .env.example .env"
+    },
+    {
+      "title": "Start and seed PostgreSQL",
+      "commands": "docker compose up -d --wait\nnpm run db:setup",
+      "note": "The seed creates four teams (0, 3, 10 and 48 active projects), twelve people and about 400 tasks in the challenge_011 schema."
+    },
+    {
+      "title": "Run the API and measure the dashboards",
+      "commands": "npm run api\nnpm run load-dashboards",
+      "note": "Use two terminals. The API listens on 127.0.0.1:3011 and logs the number of queries for every request; set LOG_SQL=1 in .env to see each statement."
+    }
+  ],
+  "investigate": "Compare the query count and response time of each team's dashboard, then read the statements one dashboard sends with LOG_SQL=1. Trace the repeated statements back to the code that sends them and load the same data with a fixed number of queries. Keep every field, the project order and the 404 behaviour as they are.",
+  "testCommand": "npm test",
+  "verifyNote": "The dashboard contract tests pass on the starter. The query-budget tests intentionally fail until the N+1 is fixed: they count every statement sent to PostgreSQL while a dashboard loads and require a small number that stays the same as a team grows."
+}
